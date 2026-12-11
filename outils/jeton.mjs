@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-/* Raysonable : obtenir une seule fois le jeton d'actualisation YouTube (scope youtube.upload) de l'outil d'envoi.
+/* Raysonable : obtenir une seule fois le jeton d'actualisation YouTube de l'outil de la chaîne.
+   Droits demandés (11/12/2026) : youtube.force-ssl (envoyer, modifier titre, date et visibilité, lister les vidéos,
+   vignettes) et yt-analytics.readonly (lire les statistiques).
    Sans dépendance ; Node 18 ou plus. Rien n'est écrit sur le disque, rien n'est envoyé ailleurs qu'à Google.
    Lancement :  node jeton.mjs
    1. Coller l'ID client, puis le code secret du client (il ne s'affiche pas).
@@ -12,7 +14,8 @@ import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
 import {Writable} from 'node:stream';
 
-const SCOPE = 'https://www.googleapis.com/auth/youtube.upload';
+const SCOPE = ['https://www.googleapis.com/auth/youtube.force-ssl',
+  'https://www.googleapis.com/auth/yt-analytics.readonly'].join(' ');
 
 async function identifiants() {
   if (process.env.YT_CLIENT_ID && process.env.YT_CLIENT_SECRET) return [process.env.YT_CLIENT_ID, process.env.YT_CLIENT_SECRET];
@@ -64,6 +67,9 @@ async function principal() {
     client_id: id, client_secret: cle, redirect_uri: retour, grant_type: 'authorization_code', code_verifier: verif})});
   const j = await r.json();
   if (!j.refresh_token) throw new Error(`pas de jeton d'actualisation (${r.status}) : ${j.error || JSON.stringify(j)}`);
+  const accordes = (j.scope || '').split(' ');
+  const manque = SCOPE.split(' ').filter((x) => !accordes.includes(x));
+  if (manque.length) console.log('\nAttention : droits non accordés : ' + manque.join(', ') + ' (cases décochées à l\'écran d\'accord ?)');
   console.log('\n3) Ton jeton (secret YT_REFRESH_TOKEN). Copie-le dans ton gestionnaire de mots de passe, puis tape « clear » :\n');
   console.log(j.refresh_token + '\n');
 }
